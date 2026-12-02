@@ -51,9 +51,17 @@ export const noteTools = {
   yuque_list_notes: {
     description: 'List all notes (小记) for the current user with pagination',
     inputSchema: z.object({
-      status: z.number().optional().describe('Filter by status: 0 (normal), 9 (deleted)'),
-      page: z.number().optional().describe('Page number (default: 1)'),
-      limit: z.number().optional().describe('Number of notes per page (default: 20)'),
+      status: z
+        .union([z.literal(0), z.literal(9)])
+        .optional()
+        .describe('Filter by status: 0 (normal), 9 (deleted)'),
+      page: z.number().int().positive().optional().describe('Page number (default: 1)'),
+      limit: z
+        .number()
+        .int()
+        .positive()
+        .optional()
+        .describe('Number of notes per page (default: 20)'),
     }),
     handler: async (
       client: YuqueClient,
@@ -84,7 +92,7 @@ export const noteTools = {
   yuque_get_note: {
     description: 'Get a specific note with full content',
     inputSchema: z.object({
-      note_id: z.number().describe('Note ID'),
+      note_id: z.number().int().positive().describe('Note ID'),
     }),
     handler: async (client: YuqueClient, args: { note_id: number }) => {
       const note = await client.getNote(args.note_id);
@@ -130,7 +138,7 @@ export const noteTools = {
   yuque_update_note: {
     description: 'Update an existing note',
     inputSchema: z.object({
-      note_id: z.number().describe('Note ID'),
+      note_id: z.number().int().positive().describe('Note ID'),
       body: z.string().describe('New note content (plain text or markdown)'),
     }),
     handler: async (client: YuqueClient, args: { note_id: number; body: string }) => {

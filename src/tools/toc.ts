@@ -7,7 +7,7 @@ export const tocTools = {
     description: 'Get the table of contents (TOC) for a repo/book',
     inputSchema: z.object({
       repo_id: z
-        .union([z.string(), z.number()])
+        .union([z.string(), z.number().int().positive()])
         .describe('Repo ID or namespace (e.g., "mygroup/mybook")'),
     }),
     handler: async (client: YuqueClient, args: { repo_id: string | number }) => {
@@ -28,7 +28,7 @@ export const tocTools = {
       'Update the table of contents (TOC) for a repo/book. The toc_data must be a single-operation JSON object (not an array). Required fields: "action" (e.g. "appendNode"), "action_mode" ("child" or "sibling"), "target_uuid" (empty string for root level). For new nodes: include "type" ("TITLE" or "DOC") and "title". To move existing nodes: use "node_uuid" instead. Example: {"action":"appendNode","action_mode":"child","target_uuid":"","type":"TITLE","title":"New Section"}',
     inputSchema: z.object({
       repo_id: z
-        .union([z.string(), z.number()])
+        .union([z.string(), z.number().int().positive()])
         .describe('Repo ID or namespace (e.g., "mygroup/mybook")'),
       toc_data: z
         .string()

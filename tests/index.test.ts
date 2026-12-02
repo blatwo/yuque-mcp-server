@@ -11,6 +11,7 @@ interface MockRes {
 
 interface MockTransport {
   handleRequest: ReturnType<typeof vi.fn>;
+  close: ReturnType<typeof vi.fn>;
   sessionId?: string;
   onclose?: () => void;
   options: {
@@ -41,6 +42,7 @@ vi.mock('@modelcontextprotocol/sdk/server/streamableHttp.js', () => ({
   ) {
     this.options = options;
     this.handleRequest = indexMocks.handleRequest;
+    this.close = vi.fn(async () => this.onclose?.());
     indexMocks.transports.push(this);
   }),
 }));
@@ -85,6 +87,15 @@ async function importHttpEntry() {
     () => import('../src/index.js?case=4'),
     () => import('../src/index.js?case=5'),
     () => import('../src/index.js?case=6'),
+    () => import('../src/index.js?case=7'),
+    () => import('../src/index.js?case=8'),
+    () => import('../src/index.js?case=9'),
+    () => import('../src/index.js?case=10'),
+    () => import('../src/index.js?case=11'),
+    () => import('../src/index.js?case=12'),
+    () => import('../src/index.js?case=13'),
+    () => import('../src/index.js?case=14'),
+    () => import('../src/index.js?case=15'),
   ];
   const importer = importers[indexImportRun++];
   if (!importer) throw new Error('No HTTP entry import slot left');
@@ -100,14 +111,14 @@ function mockExit(throws = true) {
   });
 }
 
-function makeReq(
-  method: string,
-  headers: Record<string, string> = {},
-  body?: unknown
-): AsyncIterable<Buffer> & { method: string; headers: Record<string, string> } {
+function makeReq(method: string, headers: Record<string, string> = {}, body?: unknown) {
   return {
     method,
     headers,
+    resume: vi.fn(),
+    iterator() {
+      return this[Symbol.asyncIterator]();
+    },
     async *[Symbol.asyncIterator]() {
       if (body !== undefined) {
         yield Buffer.from(JSON.stringify(body));
@@ -152,7 +163,13 @@ describe('HTTP entry', () => {
     vi.clearAllMocks();
     vi.resetModules();
     indexMocks.connect.mockResolvedValue(undefined);
-    indexMocks.handleRequest.mockResolvedValue(undefined);
+    indexMocks.handleRequest.mockImplementation(async (_req, _res, body) => {
+      if (body) {
+        const transport = indexMocks.transports[indexMocks.transports.length - 1];
+        transport.sessionId = transport.options.sessionIdGenerator();
+        transport.options.onsessioninitialized?.(transport.sessionId);
+      }
+    });
     indexMocks.listen.mockImplementation((_port: number, _host: string, callback: () => void) =>
       callback()
     );
@@ -171,6 +188,8 @@ describe('HTTP entry', () => {
   });
 
   afterEach(() => {
+    vi.clearAllTimers();
+    vi.useRealTimers();
     vi.restoreAllMocks();
     process.argv = originalArgv;
     restoreEnv('YUQUE_TOKEN', originalToken);
@@ -231,7 +250,6 @@ describe('HTTP entry', () => {
 
     // Session registration happens through the SDK callback.
     transport.sessionId = 'uuid-1';
-    transport.options.onsessioninitialized?.('uuid-1');
 
     // A follow-up request with the session id reuses the same transport.
     const followUpReq = makeReq('POST', { 'mcp-session-id': 'uuid-1' });
@@ -314,5 +332,126 @@ describe('HTTP entry', () => {
 
     expect(indexMocks.transports).toHaveLength(1);
     expect(indexMocks.transports[0].options.enableDnsRebindingProtection).toBe(false);
+  });
+
+  it('should return a parse error for malformed JSON', async () => {
+    process.env.YUQUE_TOKEN = 'test-token';
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    await importHttpEntry();
+    const req = {
+      method: 'POST',
+      headers: {},
+      iterator() {
+        return this[Symbol.asyncIterator]();
+      },
+      async *[Symbol.asyncIterator]() {
+        yield Buffer.from('{');
+      },
+    };
+    const res = makeRes();
+    await dispatch(req, res);
+    expect(res.statusCode).toBe(400);
+    expect(JSON.parse(res.end.mock.calls[0][0]).error.code).toBe(-32700);
+  });
+
+  it('should reject oversized chunked initialization before creating a session', async () => {
+    process.env.YUQUE_TOKEN = 'test-token';
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    await importHttpEntry();
+    const req = makeReq(
+      'POST',
+      {},
+      {
+        ...initializeBody,
+        padding: '文'.repeat(400000),
+      }
+    );
+    const res = makeRes();
+    await dispatch(req, res);
+    expect(res.statusCode).toBe(413);
+    expect(indexMocks.transports).toHaveLength(0);
+  });
+
+  it('should allow IPv6 loopback Host headers', async () => {
+    process.env.YUQUE_TOKEN = 'test-token';
+    process.env.HOST = '::1';
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    await importHttpEntry();
+    await dispatch(makeReq('POST', {}, initializeBody), makeRes());
+    expect(indexMocks.transports[0].options.allowedHosts).toContain('[::1]:3000');
+    expect(indexMocks.transports[0].options.allowedHosts).toContain('[::1]');
+  });
+
+  it('should expire abandoned sessions after thirty minutes', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+    process.env.YUQUE_TOKEN = 'test-token';
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    await importHttpEntry();
+    await dispatch(makeReq('POST', {}, initializeBody), makeRes());
+    const transport = indexMocks.transports[0];
+    transport.sessionId = 'uuid-1';
+
+    await vi.advanceTimersByTimeAsync(30 * 60 * 1000);
+    const res = makeRes();
+    await dispatch(makeReq('POST', { 'mcp-session-id': 'uuid-1' }), res);
+    expect(res.statusCode).toBe(404);
+    expect(transport.close).toHaveBeenCalledOnce();
+  });
+
+  it('should refresh the idle deadline when a session is used', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+    process.env.YUQUE_TOKEN = 'test-token';
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    await importHttpEntry();
+    await dispatch(makeReq('POST', {}, initializeBody), makeRes());
+    const transport = indexMocks.transports[0];
+    transport.sessionId = 'uuid-1';
+
+    await vi.advanceTimersByTimeAsync(29 * 60 * 1000);
+    await dispatch(makeReq('POST', { 'mcp-session-id': 'uuid-1' }), makeRes());
+    await vi.advanceTimersByTimeAsync(2 * 60 * 1000);
+    expect(transport.close).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(28 * 60 * 1000);
+    const res = makeRes();
+    await dispatch(makeReq('POST', { 'mcp-session-id': 'uuid-1' }), res);
+    expect(res.statusCode).toBe(404);
+  });
+
+  it('should keep sessions alive while a request is running', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+    process.env.YUQUE_TOKEN = 'test-token';
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    await importHttpEntry();
+    await dispatch(makeReq('POST', {}, initializeBody), makeRes());
+    const transport = indexMocks.transports[0];
+    transport.sessionId = 'uuid-1';
+
+    let finish!: () => void;
+    indexMocks.handleRequest.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        })
+    );
+    await dispatch(makeReq('POST', { 'mcp-session-id': 'uuid-1' }), makeRes());
+    await vi.advanceTimersByTimeAsync(31 * 60 * 1000);
+    expect(transport.close).not.toHaveBeenCalled();
+    finish();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await vi.advanceTimersByTimeAsync(30 * 60 * 1000);
+    const res = makeRes();
+    await dispatch(makeReq('POST', { 'mcp-session-id': 'uuid-1' }), res);
+    expect(res.statusCode).toBe(404);
+  });
+
+  it('should close a transport if initialization fails', async () => {
+    process.env.YUQUE_TOKEN = 'test-token';
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    await importHttpEntry();
+    indexMocks.connect.mockRejectedValueOnce(new Error('connect failed'));
+    await dispatch(makeReq('POST', {}, initializeBody), makeRes());
+    expect(indexMocks.transports[0].close).toHaveBeenCalledOnce();
   });
 });

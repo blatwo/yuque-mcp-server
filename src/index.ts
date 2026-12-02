@@ -23,15 +23,56 @@ const isLoopback = host === '127.0.0.1' || host === 'localhost' || host === '::1
 
 // A stateful StreamableHTTPServerTransport serves exactly one MCP session,
 // so each session gets its own transport + MCP server pair.
-const transports = new Map<string, StreamableHTTPServerTransport>();
+const MAX_INITIALIZE_BYTES = 1024 * 1024;
+const SESSION_IDLE_MS = 30 * 60 * 1000;
+const transports = new Map<
+  string,
+  { transport: StreamableHTTPServerTransport; lastActivity: number; activeRequests: number }
+>();
+
+class HttpRequestError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly code: number
+  ) {
+    super(message);
+  }
+}
+
+const sessionCleanup = setInterval(() => {
+  for (const [sid, session] of transports) {
+    if (session.activeRequests === 0 && Date.now() - session.lastActivity >= SESSION_IDLE_MS) {
+      transports.delete(sid);
+      session.transport.close().catch((error) => console.error('Session cleanup error:', error));
+    }
+  }
+}, 60 * 1000);
+sessionCleanup.unref();
 
 async function readJsonBody(req: IncomingMessage): Promise<unknown> {
   const chunks: Buffer[] = [];
-  for await (const chunk of req) {
-    chunks.push(typeof chunk === 'string' ? Buffer.from(chunk) : chunk);
+  let bytes = 0;
+  if (Number(req.headers['content-length']) > MAX_INITIALIZE_BYTES) {
+    req.resume();
+    throw new HttpRequestError('Initialization body exceeds 1 MiB', 413, -32000);
+  }
+  // Do not destroy the socket when stopping early: the client must receive the 413 response.
+  for await (const chunk of req.iterator({ destroyOnReturn: false })) {
+    const buffer = typeof chunk === 'string' ? Buffer.from(chunk) : chunk;
+    bytes += buffer.length;
+    if (bytes > MAX_INITIALIZE_BYTES) {
+      req.resume();
+      throw new HttpRequestError('Initialization body exceeds 1 MiB', 413, -32000);
+    }
+    chunks.push(buffer);
   }
   const raw = Buffer.concat(chunks).toString('utf-8');
-  return raw ? JSON.parse(raw) : undefined;
+  try {
+    return raw ? JSON.parse(raw) : undefined;
+  } catch {
+    throw new HttpRequestError('Parse error: invalid JSON', 400, -32700);
+  }
 }
 
 function sendJsonRpcError(res: ServerResponse, status: number, code: number, message: string) {
@@ -43,12 +84,18 @@ async function handleHttpRequest(req: IncomingMessage, res: ServerResponse) {
   const sessionId = req.headers['mcp-session-id'];
 
   if (typeof sessionId === 'string') {
-    const transport = transports.get(sessionId);
-    if (!transport) {
+    const session = transports.get(sessionId);
+    if (!session) {
       sendJsonRpcError(res, 404, -32001, 'Session not found');
       return;
     }
-    await transport.handleRequest(req, res);
+    session.activeRequests++;
+    try {
+      await session.transport.handleRequest(req, res);
+    } finally {
+      session.activeRequests--;
+      session.lastActivity = Date.now();
+    }
     return;
   }
 
@@ -69,10 +116,17 @@ async function handleHttpRequest(req: IncomingMessage, res: ServerResponse) {
     // cannot reach the server through DNS rebinding.
     enableDnsRebindingProtection: isLoopback,
     allowedHosts: isLoopback
-      ? ['127.0.0.1', `127.0.0.1:${port}`, 'localhost', `localhost:${port}`]
+      ? [
+          '127.0.0.1',
+          `127.0.0.1:${port}`,
+          'localhost',
+          `localhost:${port}`,
+          '[::1]',
+          `[::1]:${port}`,
+        ]
       : undefined,
     onsessioninitialized: (sid) => {
-      transports.set(sid, transport);
+      transports.set(sid, { transport, lastActivity: Date.now(), activeRequests: 1 });
     },
   });
   transport.onclose = () => {
@@ -82,12 +136,30 @@ async function handleHttpRequest(req: IncomingMessage, res: ServerResponse) {
   };
 
   const mcpServer = createMCPServer(token, baseURL);
-  await mcpServer.connect(transport);
-  await transport.handleRequest(req, res, body);
+  try {
+    await mcpServer.connect(transport);
+    await transport.handleRequest(req, res, body);
+  } catch (error) {
+    await transport.close();
+    throw error;
+  }
+  if (transport.sessionId) {
+    const session = transports.get(transport.sessionId);
+    if (session) {
+      session.activeRequests--;
+      session.lastActivity = Date.now();
+    }
+  } else {
+    await transport.close();
+  }
 }
 
 const httpServer = createServer((req, res) => {
   handleHttpRequest(req, res).catch((error) => {
+    if (error instanceof HttpRequestError) {
+      sendJsonRpcError(res, error.status, error.code, error.message);
+      return;
+    }
     console.error('Request handling error:', error);
     if (!res.headersSent) {
       res.statusCode = 500;

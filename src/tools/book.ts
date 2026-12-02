@@ -42,7 +42,7 @@ export const bookTools = {
     description: 'Get a specific book (知识库) by ID or namespace',
     inputSchema: z.object({
       repo_id: z
-        .union([z.string(), z.number()])
+        .union([z.string(), z.number().int().positive()])
         .describe('Book ID or namespace (e.g., "user/book_slug")'),
     }),
     handler: async (client: YuqueClient, args: { repo_id: string | number }) => {
@@ -65,7 +65,10 @@ export const bookTools = {
       name: z.string().describe('Book name'),
       slug: z.string().describe('Book slug (URL-friendly identifier)'),
       description: z.string().optional().describe('Book description'),
-      public: z.number().optional().describe('Public visibility: 0 (private) or 1 (public)'),
+      public: z
+        .union([z.literal(0), z.literal(1)])
+        .optional()
+        .describe('Public visibility: 0 (private) or 1 (public)'),
       repo_type: z.string().optional().describe('Book type: Book, Design, etc.'),
     }),
     handler: async (
@@ -102,12 +105,15 @@ export const bookTools = {
     description: 'Update a book (知识库)',
     inputSchema: z.object({
       repo_id: z
-        .union([z.string(), z.number()])
+        .union([z.string(), z.number().int().positive()])
         .describe('Book ID or namespace (e.g., "user/book_slug")'),
       name: z.string().optional().describe('New book name'),
       slug: z.string().optional().describe('New book slug'),
       description: z.string().optional().describe('New book description'),
-      public: z.number().optional().describe('Public visibility: 0 (private) or 1 (public)'),
+      public: z
+        .union([z.literal(0), z.literal(1)])
+        .optional()
+        .describe('Public visibility: 0 (private) or 1 (public)'),
     }),
     handler: async (
       client: YuqueClient,

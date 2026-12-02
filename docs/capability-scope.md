@@ -6,6 +6,8 @@
 
 当前对外暴露 19 个 MCP tools：
 
+参数校验约束：所有数字 repo/doc/note ID 必须为正整数（repo namespace 和 doc slug 仍支持字符串）；知识库和文档的 `public` 只接受 `0` 或 `1`。创建文档的 `format` 与读写一致，只接受 `markdown` / `lake` / `html`。小记的 `status` 只接受 `0`（normal）或 `9`（deleted），`page` / `limit` 必须为正整数。非法参数在调用语雀 API 前拒绝。此前可通过本地校验的无效值现在会被拒绝，属于输入契约收紧。
+
 | Category  | Tools                                                                          |
 | --------- | ------------------------------------------------------------------------------ |
 | User      | `yuque_get_user`                                                               |

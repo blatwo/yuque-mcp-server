@@ -47,7 +47,7 @@ export const docTools = {
     description: 'List documents in a repo/book with optional pagination',
     inputSchema: z.object({
       repo_id: z
-        .union([z.string(), z.number()])
+        .union([z.string(), z.number().int().positive()])
         .describe('Repo ID or namespace (e.g., "mygroup/mybook")'),
       offset: z
         .number()
@@ -87,10 +87,10 @@ export const docTools = {
       'Get a specific document with full content. By default (format omitted or markdown) the body is read through the YMD markdown API; use format lake/html or include_lake to read through the legacy document API instead.',
     inputSchema: z.object({
       repo_id: z
-        .union([z.string(), z.number()])
+        .union([z.string(), z.number().int().positive()])
         .describe('Repo ID or namespace (e.g., "mygroup/mybook")'),
       doc_id: z
-        .union([z.string(), z.number()])
+        .union([z.string(), z.number().int().positive()])
         .describe('Document ID or slug. A numeric ID saves one lookup call on the markdown path.'),
       format: z
         .enum(['markdown', 'lake', 'html'])
@@ -144,13 +144,19 @@ export const docTools = {
     description: 'Create a new document in a repo/book',
     inputSchema: z.object({
       repo_id: z
-        .union([z.string(), z.number()])
+        .union([z.string(), z.number().int().positive()])
         .describe('Repo ID or namespace (e.g., "mygroup/mybook")'),
       title: z.string().describe('Document title'),
       slug: z.string().optional().describe('Document slug (URL-friendly identifier)'),
       body: z.string().optional().describe('Document content (markdown or lake format)'),
-      format: z.string().optional().describe('Content format: markdown, lake, html'),
-      public: z.number().optional().describe('Public visibility: 0 (private) or 1 (public)'),
+      format: z
+        .enum(['markdown', 'lake', 'html'])
+        .optional()
+        .describe('Content format: markdown, lake, html'),
+      public: z
+        .union([z.literal(0), z.literal(1)])
+        .optional()
+        .describe('Public visibility: 0 (private) or 1 (public)'),
     }),
     handler: async (
       client: YuqueClient,
@@ -190,10 +196,10 @@ export const docTools = {
       'Update an existing document. Exactly one Yuque write API is used per call: a markdown body (format omitted or markdown) goes through the YMD markdown API and cannot be combined with title/slug/public changes — update metadata in a separate call. Metadata-only updates and lake/html bodies go through the legacy document API.',
     inputSchema: z.object({
       repo_id: z
-        .union([z.string(), z.number()])
+        .union([z.string(), z.number().int().positive()])
         .describe('Repo ID or namespace (e.g., "mygroup/mybook")'),
       doc_id: z
-        .union([z.string(), z.number()])
+        .union([z.string(), z.number().int().positive()])
         .describe('Document ID or slug. A numeric ID saves one lookup call on the markdown path.'),
       title: z.string().optional().describe('New document title'),
       slug: z.string().optional().describe('New document slug'),
@@ -204,7 +210,10 @@ export const docTools = {
         .describe(
           'Content format for body. Omit or use markdown for the YMD markdown API; use lake/html for the legacy document API.'
         ),
-      public: z.number().optional().describe('Public visibility: 0 (private) or 1 (public)'),
+      public: z
+        .union([z.literal(0), z.literal(1)])
+        .optional()
+        .describe('Public visibility: 0 (private) or 1 (public)'),
     }),
     handler: async (
       client: YuqueClient,

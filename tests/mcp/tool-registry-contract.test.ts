@@ -3,7 +3,17 @@ import { createServer } from '../../src/server.js';
 
 type ToolSchema = {
   type?: string;
-  properties?: Record<string, { type?: unknown; enum?: unknown[]; default?: unknown }>;
+  properties?: Record<
+    string,
+    {
+      type?: unknown;
+      enum?: unknown[];
+      default?: unknown;
+      minimum?: number;
+      exclusiveMinimum?: number;
+      anyOf?: Array<{ type?: string; minimum?: number; exclusiveMinimum?: number }>;
+    }
+  >;
   required?: string[];
   additionalProperties?: boolean;
 };
@@ -117,6 +127,20 @@ describe('MCP tool registry contract', () => {
       'html',
     ]);
     expect(byName.yuque_get_doc.inputSchema.properties?.include_lake.default).toBe(false);
+    expect(byName.yuque_create_doc.inputSchema.properties?.format.enum).toEqual([
+      'markdown',
+      'lake',
+      'html',
+    ]);
+    for (const name of [
+      'yuque_create_book',
+      'yuque_update_book',
+      'yuque_create_doc',
+      'yuque_update_doc',
+    ]) {
+      expect(byName[name].inputSchema.properties?.public.enum).toEqual([0, 1]);
+    }
+    expect(byName.yuque_list_notes.inputSchema.properties?.status.enum).toEqual([0, 9]);
     expect(byName.yuque_update_doc.inputSchema.properties?.format.enum).toEqual([
       'markdown',
       'lake',
@@ -133,5 +157,32 @@ describe('MCP tool registry contract', () => {
       'flowchart',
       'architecturediagram',
     ]);
+  });
+
+  it('should advertise positive integer IDs and pagination', async () => {
+    const result = await listTools();
+    const byName = Object.fromEntries(result.tools.map((tool) => [tool.name, tool]));
+    for (const name of ['yuque_get_note', 'yuque_update_note']) {
+      expect(byName[name].inputSchema.properties?.note_id).toMatchObject({
+        type: 'integer',
+        exclusiveMinimum: 0,
+      });
+    }
+    for (const field of ['page', 'limit']) {
+      expect(byName.yuque_list_notes.inputSchema.properties?.[field]).toMatchObject({
+        type: 'integer',
+        exclusiveMinimum: 0,
+      });
+    }
+    for (const tool of result.tools) {
+      for (const field of ['repo_id', 'doc_id']) {
+        const property = tool.inputSchema.properties?.[field];
+        if (property?.anyOf) {
+          expect(property.anyOf).toContainEqual(
+            expect.objectContaining({ type: 'integer', exclusiveMinimum: 0 })
+          );
+        }
+      }
+    }
   });
 });

@@ -16,7 +16,7 @@
     "CHANGELOG.md"
   ],
   "scripts": {
-    "build": "tsc && chmod +x dist/cli.js",
+    "build": "tsc && node scripts/set-cli-mode.js",
     "check": "npm run lint && npm run format:check && npm run typecheck && npm test && npm run build",
     "dev": "tsx watch src/cli.ts",
     "new:tool": "node scripts/new-tool.js",
@@ -59,8 +59,8 @@
     "node": ">=18.0.0"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.0.4",
-    "axios": "^1.7.9",
+    "@modelcontextprotocol/sdk": "^1.26.0",
+    "axios": "^1.20.0",
     "zod": "^3.24.1",
     "zod-to-json-schema": "^3.25.1"
   },
@@ -72,7 +72,7 @@
     "conventional-changelog-cli": "^5.0.0",
     "eslint": "^9.18.0",
     "prettier": "^3.4.2",
-    "tsx": "^4.19.2",
+    "tsx": "^4.23.15",
     "typescript": "^5.7.2",
     "vitest": "^4.0.18"
   }

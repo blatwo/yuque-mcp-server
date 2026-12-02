@@ -23,6 +23,8 @@ MCP client
 - `src/cli-install.ts`: CLI 子命令入口，负责 `install` 和 `setup`，把 `yuque-mcp` 写入不同 MCP client 的配置文件。
 - `src/config.ts`: 统一的 token / host 解析逻辑，被 CLI 和 HTTP 入口共用。
 
+HTTP 初始化请求先按字节限制到 1 MiB，再解析 JSON；超限返回 413，parse error 返回 400 / JSON-RPC `-32700`，不创建会话。中途停止读取时保留响应 socket，保证客户端能收到错误响应。会话 Map 同时记录最后活动时间和正在处理的请求数，每分钟回收空闲至少 30 分钟的会话；有请求在执行时不回收。初始化失败或未建立 session 的 transport 会主动关闭。
+
 ## MCP Server Layer
 
 `src/server.ts` 是 MCP server 的核心：

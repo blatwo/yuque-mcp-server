@@ -164,6 +164,8 @@ async function main() {
     await assertCliStartsAndFailsWithoutToken(installedCliPath, {
       cwd: installDir,
       label: 'packed install CLI smoke test',
+      // Fresh installs can take longer to load on Windows than the already-built checkout.
+      timeoutMs: 30000,
     });
 
     console.log(`packed install smoke test passed: ${tarballPath}`);
