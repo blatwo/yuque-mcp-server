@@ -4,8 +4,8 @@
 
 ## Runtime and Language
 
-- Runtime: Node.js `>=18.0.0`。
-- 开发/测试：Node.js `20.19+`、`22.12+` 或 `24+`（Vitest/Vite 要求）；`.nvmrc` 默认 Node 22。Node 18 只验证发布产物的运行兼容性。
+- Runtime: Node.js `>=20.0.0`。
+- 开发/测试：Node.js `20.19+`、`22.12+` 或 `24+`（Vitest/Vite 要求）；`.nvmrc` 默认 Node 22。
 - Language: TypeScript，`strict` 模式，编译目标为 `ES2022`。
 - Module system: ESM（`package.json` 中 `type: "module"`）。
 - Package entry: `dist/cli.js`，命令名为 `yuque-mcp`。
@@ -14,6 +14,7 @@
 
 - `@modelcontextprotocol/sdk`: MCP SDK，用来创建 server、注册 `tools/list` 和 `tools/call` handler，并提供 stdio / streamable HTTP transport（传输层）。
 - `axios`: 语雀 HTTP API client。
+- `marked`: 将小记的 Markdown 正文转换成语雀渲染所需的 HTML。
 - `zod`: tool 入参 validation（参数校验）。
 - `zod-to-json-schema`: 将 Zod schema 转成 MCP client 可理解的 JSON Schema。
 
@@ -76,7 +77,7 @@ YUQUE_REAL_API=1 YUQUE_PERSONAL_TOKEN=<token> npx vitest run tests/real-api/smok
 
 ## Continuous Integration
 
-- 主 CI（`.github/workflows/ci.yml`）在 Ubuntu/Windows × Node.js 20/22/24 矩阵上运行 `npm run check`（lint、format:check、typecheck、test、build，与本地质量门同一条命令）和两个 dist smoke tests，另有独立 job 收集测试覆盖率。Node 18 job 只安装生产依赖，并对 Node 22 构建的 dist 执行 CLI smoke。
+- 主 CI（`.github/workflows/ci.yml`）在 Ubuntu/Windows × Node.js 20/22/24 矩阵上运行 `npm run check`（lint、format:check、typecheck、test、build，与本地质量门同一条命令）和两个 dist smoke tests，另有独立 job 收集测试覆盖率。
 - `.gitattributes` 固定文本文件为 LF，避免 Windows checkout 与 Prettier 的 `endOfLine: lf` 冲突。
 - Real API smoke（`.github/workflows/real-api-smoke.yml`）只跑读路径，使用 repo secret `YUQUE_MCP_TEST_TOKEN`（专用测试账号）和可选 repo variable `YUQUE_REAL_REPO_ID`。触发方式：手动 workflow_dispatch、每周定时、或给 PR 打 `real-api` label（label 权限即授权门槛）。写路径测试永不在 CI 开启。
 

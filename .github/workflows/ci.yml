@@ -42,29 +42,6 @@ jobs:
     - name: Run packed install smoke test
       run: npm run smoke:pack-install
 
-    - name: Upload build for Node 18 runtime smoke
-      if: matrix.os == 'ubuntu-latest' && matrix.node-version == '22.x'
-      uses: actions/upload-artifact@v4
-      with:
-        name: node18-runtime-dist
-        path: dist/
-
-  node18-runtime:
-    needs: test
-    runs-on: ubuntu-latest
-    steps:
-    - uses: actions/checkout@v4
-    - uses: actions/setup-node@v4
-      with:
-        node-version: '18.x'
-        cache: 'npm'
-    - run: npm ci --omit=dev --ignore-scripts
-    - uses: actions/download-artifact@v4
-      with:
-        name: node18-runtime-dist
-        path: dist/
-    - run: npm run smoke:dist
-
   coverage:
     runs-on: ubuntu-latest
 

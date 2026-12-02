@@ -26,7 +26,7 @@
 
 - Fresh clone 后先执行 `npm ci`，再跑任何命令。
 - 任何命令报 `command not found`，先跑 `npm ci` 再重试。
-- Node 版本以 `.nvmrc` 为准（CI 在 Ubuntu/Windows 覆盖 20/22/24，Node 18 单独验证 dist 运行兼容性）。
+- Node 版本以 `.nvmrc` 为准（CI 在 Ubuntu/Windows 覆盖 20/22/24）。
 
 ## 常用命令
 
