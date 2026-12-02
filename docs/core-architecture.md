@@ -52,17 +52,19 @@ MCP client
 `src/services/yuque-client.ts` 是语雀 API wrapper：
 
 - 使用 `axios` 创建带 `X-Auth-Token` 的 HTTP client。
-- 封装用户、搜索、知识库、文档、YMD/YFM 文档、目录、小记和 board resource API。
+- 封装用户、搜索、知识库、文档、YMD/YFM 文档、已发布文档版本、目录、小记和 board resource API。
 - 所有 API call 经过统一 error handling，减少 tool handler 对 HTTP 细节的耦合。
 
 `src/services/types.ts` 放语雀 API 返回值和写入参数的 TypeScript 类型。
 
 ## Document Content Path
 
-文档内容有两条路径，按 format 二选一路由，单次工具调用只走其中一条：
+文档内容按请求的 format 和文档类型选择读取或写入路径。
 
-- `markdown` 或未显式指定 format 时，读写只走 YMD/YFM-compatible API：`/yfm/docs`。
-- `lake` / `html`（以及 `include_lake: true` 的读取）时，只走 legacy document API：`/repos/{repo}/docs/{doc}`。
+- `markdown` 或未显式指定 format 时，优先通过 `/yfm/docs` 读取。YMD 请求失败或正文为空时，工具查询 legacy document API，以读取表格、数据表等非 Markdown 文档。
+- `lake` / `html`（以及 `include_lake: true` 的读取）走 legacy document API `/repos/{repo}/docs/{doc}`。
+- Markdown 正文写入走 `/yfm/docs`。纯元数据更新和 Lake/HTML 正文写入走 legacy document API。
+- 已发布的历史版本通过 `/doc_versions` 单独查询。
 
 补充约束：
 

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import packageJson from '../../package.json';
 import serverManifest from '../../server.json';
 
 type ServerManifest = {
@@ -12,6 +13,11 @@ type ServerManifest = {
 };
 
 describe('MCP server manifest contract', () => {
+  it('should advertise the version of the npm package', () => {
+    expect(serverManifest.version).toBe(packageJson.version);
+    expect(serverManifest.packages[0]?.version).toBe(packageJson.version);
+  });
+
   it('should expose only the supported Yuque token and host variables', () => {
     const manifest = serverManifest as ServerManifest;
     const envVars = manifest.packages[0]?.environmentVariables ?? [];

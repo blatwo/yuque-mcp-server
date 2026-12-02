@@ -1,6 +1,6 @@
 {
   "name": "yuque-mcp",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "MCP server for Yuque (语雀) — expose Yuque knowledge base to AI assistants via Model Context Protocol",
   "mcpName": "io.github.yuque/yuque-mcp",
   "type": "module",
@@ -16,7 +16,7 @@
     "CHANGELOG.md"
   ],
   "scripts": {
-    "build": "tsc && chmod +x dist/cli.js",
+    "build": "tsc && node -e \"require('node:fs').chmodSync('dist/cli.js', 0o755)\"",
     "check": "npm run lint && npm run format:check && npm run typecheck && npm test && npm run build",
     "dev": "tsx watch src/cli.ts",
     "new:tool": "node scripts/new-tool.js",
@@ -56,11 +56,12 @@
   },
   "homepage": "https://github.com/yuque/yuque-mcp-server#readme",
   "engines": {
-    "node": ">=18.0.0"
+    "node": ">=20.0.0"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.0.4",
-    "axios": "^1.7.9",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "axios": "^1.21.1",
+    "marked": "^18.2.1",
     "zod": "^3.24.1",
     "zod-to-json-schema": "^3.25.1"
   },
