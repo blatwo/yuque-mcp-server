@@ -269,6 +269,18 @@ describe('format utilities', () => {
       return { ...sheetDoc, body_sheet: JSON.stringify({ version: '1.0', data }) };
     }
 
+    it.each([{ table: {} }, { table: [['ok'], null] }])(
+      'preserves all raw tabs on malformed input %j',
+      (bad) => {
+        const doc = sheetWith([{ table: [['good']] }, bad]);
+        expect(formatDoc(doc)).toMatchObject({
+          body: doc.body_sheet,
+          body_sheet: doc.body_sheet,
+          format_note: expect.stringContaining('failed'),
+        });
+      }
+    );
+
     it('should render one table per tab and keep every tab', () => {
       const doc = sheetWith([
         {
@@ -465,6 +477,29 @@ describe('format utilities', () => {
       updated_at: '2024-01-02',
     };
 
+    it('preserves image examples inside code and converts real images', () => {
+      const img = '<img src="example">';
+      const code = [
+        '    ' + img,
+        '',
+        '`' + img + '`',
+        '```html',
+        img,
+        '```',
+        '~~~',
+        img,
+        '~~~',
+        '',
+      ].join('\n');
+      expect(formatYmdDoc({ ...ymdDoc, yfm: code + img }).body).toBe(code + '![](example)');
+    });
+
+    it('preserves Windows line endings around code', () => {
+      const yfm = 'sample\r\n\r\n    <img src="code">\r\n\r\n<img src="real">';
+      expect(formatYmdDoc({ ...ymdDoc, yfm }).body).toBe(
+        yfm.replace('<img src="real">', '![](real)')
+      );
+    });
     it('should rewrite HTML images as Markdown image syntax', () => {
       const result = formatYmdDoc({
         ...ymdDoc,

@@ -7,6 +7,7 @@ type ToolSchema = {
     string,
     {
       type?: unknown;
+      description?: string;
       enum?: unknown[];
       default?: unknown;
       minimum?: number;
@@ -144,6 +145,13 @@ describe('MCP tool registry contract', () => {
     ]) {
       expect(byName[name].inputSchema.properties?.public.enum).toEqual([0, 1]);
     }
+    expect(byName.yuque_list_notes.inputSchema.properties?.status.description).toContain(
+      '9 (archived)'
+    );
+    expect(byName.yuque_update_note.inputSchema.properties?.status.enum).toEqual([
+      'unarchived',
+      'archived',
+    ]);
     expect(byName.yuque_list_notes.inputSchema.properties?.status.enum).toEqual([0, 9]);
     expect(byName.yuque_update_doc.inputSchema.properties?.format.enum).toEqual([
       'markdown',

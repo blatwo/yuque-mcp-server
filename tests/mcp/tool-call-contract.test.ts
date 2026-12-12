@@ -250,9 +250,11 @@ const toolCases: ToolCase[] = [
     name: 'yuque_update_doc',
     args: { repo_id: 1, doc_id: 2, body: '<p>Lake</p>', format: 'lake' },
     setup: (http) => {
+      http.get.mockReturnValue(apiResponse(sampleDoc({ book_id: 1 })));
       http.put.mockReturnValue(apiResponse(sampleDoc({ body: '<p>Lake</p>', format: 'lake' })));
     },
     assert: (http, result) => {
+      expect(http.get).toHaveBeenCalledWith('/repos/1/docs/2');
       expect(parseJson(result)).toMatchObject({ body: '<p>Lake</p>', format: 'lake' });
       expect(http.put).toHaveBeenCalledWith(
         '/repos/1/docs/2',
@@ -466,6 +468,21 @@ describe('MCP tools/call contract', () => {
     const result = await callTool(testCase.name, testCase.args);
 
     testCase.assert(http, result);
+  });
+
+  it('blocks a mismatched namespace before a write', async () => {
+    http.get.mockReturnValue(
+      apiResponse(sampleDoc({ book_id: 1, book: { id: 1, namespace: 'user/other' } }))
+    );
+    const result = await callTool('yuque_update_doc', {
+      repo_id: 'user/repo',
+      doc_id: 2,
+      body: 'test',
+      format: 'html',
+    });
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toContain('target');
+    expect(http.put).not.toHaveBeenCalled();
   });
 
   it('should return a compact update_toc result through tools/call', async () => {

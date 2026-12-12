@@ -48,6 +48,7 @@ async function importCliInstall() {
     () => import('../src/cli-install.js?setup=2'),
     () => import('../src/cli-install.js?setup=3'),
     () => import('../src/cli-install.js?setup=4'),
+    () => import('../src/cli-install.js?setup=5'),
   ];
   const importer = importers[setupImportRun++];
   if (!importer) throw new Error('No setup import slot left');
@@ -62,7 +63,7 @@ describe('runSetup', () => {
     const clientConfig = module.getClientConfig('claude-desktop');
     if (!clientConfig) throw new Error('claude-desktop config missing');
     clientConfig.getConfigPath = () => configPath;
-    readlineMock.answers = ['setup-token', '1', 'https://yuque.internal'];
+    readlineMock.answers = ['1', 'setup-token', 'https://yuque.internal'];
 
     await module.runSetup();
 
@@ -75,11 +76,27 @@ describe('runSetup', () => {
     expect(log).toHaveBeenCalledWith(expect.stringContaining('Successfully configured'));
   });
 
+  it('skips token entry for OpenCode', async () => {
+    const module = await importCliInstall();
+    const configPath = path.join(tmpDir, 'opencode.json');
+    const config = module.getClientConfig('opencode');
+    if (!config) throw new Error('missing OpenCode');
+    config.getConfigPath = () => configPath;
+    readlineMock.answers = [
+      String(module.getSupportedClients().indexOf('opencode') + 1),
+      'https://example.org',
+    ];
+    await module.runSetup();
+    expect(JSON.parse(fs.readFileSync(configPath, 'utf8')).mcp.yuque.environment).toEqual({
+      YUQUE_TOKEN: '{env:YUQUE_TOKEN}',
+      YUQUE_HOST: 'https://example.org',
+    });
+  });
   it('should exit when interactive token is empty', async () => {
     const module = await importCliInstall();
     vi.spyOn(console, 'log').mockImplementation(() => {});
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
-    readlineMock.answers = [''];
+    readlineMock.answers = ['1', ''];
     mockExit();
 
     await expect(module.runSetup()).rejects.toThrow('exit:1');
@@ -91,7 +108,7 @@ describe('runSetup', () => {
     const module = await importCliInstall();
     vi.spyOn(console, 'log').mockImplementation(() => {});
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
-    readlineMock.answers = ['setup-token', '999'];
+    readlineMock.answers = ['999'];
     mockExit();
 
     await expect(module.runSetup()).rejects.toThrow('exit:1');
@@ -108,7 +125,7 @@ describe('handleCliSubcommands setup branch', () => {
     const clientConfig = module.getClientConfig('claude-desktop');
     if (!clientConfig) throw new Error('claude-desktop config missing');
     clientConfig.getConfigPath = () => configPath;
-    readlineMock.answers = ['tok', '1', ''];
+    readlineMock.answers = ['1', 'tok', ''];
 
     const handled = module.handleCliSubcommands(['node', 'cli.js', 'setup']);
     for (let i = 0; i < 5; i += 1) {
@@ -128,7 +145,7 @@ describe('handleCliSubcommands setup branch', () => {
     clientConfig.getConfigPath = () => {
       throw new Error('config path failed');
     };
-    readlineMock.answers = ['tok', '1', ''];
+    readlineMock.answers = ['1', 'tok', ''];
     mockExit(false);
 
     const handled = module.handleCliSubcommands(['node', 'cli.js', 'setup']);

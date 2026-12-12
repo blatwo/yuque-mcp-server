@@ -138,6 +138,30 @@ describe('noteTools', () => {
   });
 
   describe('yuque_update_note', () => {
+    it.each(['source', 'html', 'abstract'])('blocks status changes without %s', async (field) => {
+      const content = {
+        source: 'original',
+        html: '<p>original</p>',
+        abstract: 'original',
+        [field]: undefined,
+      };
+      vi.mocked(mockClient.getNote).mockResolvedValueOnce({ id: 4, content } as never);
+      await expect(
+        noteTools.yuque_update_note.handler(mockClient, { note_id: 4, status: 'archived' })
+      ).rejects.toThrow(/incomplete/);
+      expect(mockClient.updateNote).not.toHaveBeenCalled();
+    });
+    it('restores explicitly empty content unchanged', async () => {
+      const content = { source: '', html: '', abstract: '' };
+      vi.mocked(mockClient.getNote).mockResolvedValueOnce({ id: 4, content } as never);
+      vi.mocked(mockClient.updateNote).mockResolvedValueOnce({
+        id: 4,
+        content,
+        status: 0,
+      } as never);
+      await noteTools.yuque_update_note.handler(mockClient, { note_id: 4, status: 'unarchived' });
+      expect(mockClient.updateNote).toHaveBeenCalledWith(4, { ...content, status: 0 });
+    });
     it('should render markdown instead of escaping it', async () => {
       (mockClient.updateNote as ReturnType<typeof vi.fn>).mockResolvedValue({
         id: 4,

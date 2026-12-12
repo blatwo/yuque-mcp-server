@@ -30,6 +30,8 @@
 npx yuque-mcp install --token=YOUR_TOKEN --client=cursor
 ```
 
+OpenCode 请运行 `npx yuque-mcp install --client=opencode`，并在启动 OpenCode 的环境中设置 `YUQUE_TOKEN`。项目配置只保存环境变量引用。
+
 支持的客户端：`claude-desktop` · `vscode` · `cursor` · `windsurf` · `cline` · `trae` · `qoder` · `opencode`。想要问答式引导？运行 `npx yuque-mcp setup`。
 
 <details>

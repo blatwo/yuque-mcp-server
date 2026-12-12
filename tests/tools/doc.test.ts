@@ -450,6 +450,39 @@ describe('docTools', () => {
   });
 
   describe('yuque_update_doc', () => {
+    it.each([
+      { id: 2, book_id: 1 },
+      { id: 1, book_id: 2 },
+      { id: 1, book_id: undefined },
+    ])('rejects an unverified target %j', async (doc) => {
+      vi.mocked(mockClient.getDoc).mockResolvedValueOnce({ ...doc, format: 'markdown' } as never);
+      await expect(
+        docTools.yuque_update_doc.handler(mockClient, { repo_id: 1, doc_id: 1, body: 'test' })
+      ).rejects.toThrow(/target/);
+      expect(mockClient.updateYmdDoc).not.toHaveBeenCalled();
+      expect(mockClient.updateDoc).not.toHaveBeenCalled();
+    });
+    it.each(['markdown', 'lake', 'html'] as const)(
+      'blocks numeric sheet writes in %s',
+      async (format) => {
+        vi.mocked(mockClient.getDoc).mockResolvedValueOnce({
+          id: 1,
+          book_id: 1,
+          type: 'Sheet',
+          format: 'lakesheet',
+        } as never);
+        await expect(
+          docTools.yuque_update_doc.handler(mockClient, {
+            repo_id: 1,
+            doc_id: 1,
+            body: 'test',
+            format,
+          })
+        ).rejects.toThrow(/Sheet/);
+        expect(mockClient.updateYmdDoc).not.toHaveBeenCalled();
+        expect(mockClient.updateDoc).not.toHaveBeenCalled();
+      }
+    );
     it('should update doc metadata without YMD body update', async () => {
       (mockClient.updateDoc as ReturnType<typeof vi.fn>).mockResolvedValue({
         id: 1,
@@ -479,6 +512,11 @@ describe('docTools', () => {
     it.each([undefined, 'markdown'] as const)(
       'should update a markdown body only through the YMD API when format is %s',
       async (format) => {
+        vi.mocked(mockClient.getDoc).mockResolvedValueOnce({
+          id: 1,
+          book_id: 1,
+          format: 'markdown',
+        } as never);
         (mockClient.updateYmdDoc as ReturnType<typeof vi.fn>).mockResolvedValue({
           doc_id: 1,
           title: 'Doc 1',
@@ -501,7 +539,7 @@ describe('docTools', () => {
           updated_at: '2024-01-03',
         });
         expect(mockClient.updateYmdDoc).toHaveBeenCalledWith(1, '# Updated YMD');
-        expect(mockClient.getDoc).not.toHaveBeenCalled();
+        expect(mockClient.getDoc).toHaveBeenCalledWith(1, 1);
         expect(mockClient.getYmdDoc).not.toHaveBeenCalled();
         expect(mockClient.updateDoc).not.toHaveBeenCalled();
       }
@@ -510,6 +548,8 @@ describe('docTools', () => {
     it('should resolve a slug to a numeric id before the YMD write', async () => {
       (mockClient.getDoc as ReturnType<typeof vi.fn>).mockResolvedValue({
         id: 7,
+        book_id: 1,
+        book: { namespace: 'user/repo', id: 1 },
         slug: 'doc-slug',
         title: 'Doc 7',
         format: 'markdown',
@@ -574,6 +614,11 @@ describe('docTools', () => {
     });
 
     it('should use legacy doc update when body format is lake', async () => {
+      vi.mocked(mockClient.getDoc).mockResolvedValueOnce({
+        id: 1,
+        book_id: 1,
+        format: 'lake',
+      } as never);
       (mockClient.updateDoc as ReturnType<typeof vi.fn>).mockResolvedValue({
         id: 1,
         slug: 'doc1',

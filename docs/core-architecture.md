@@ -70,7 +70,8 @@ HTTP 初始化请求先按字节限制到 1 MiB，再解析 JSON；超限返回 
 
 补充约束：
 
-- YMD API 只接受数字 doc ID，传 slug 时会先经 legacy API 解析出 ID。
+- YMD 读取时传 slug 需要先经 legacy API 解析数字 ID。所有正文更新都先用知识库和文档标识读取详情，校验归属、目标和可写类型，再按已核验的数字 ID 写入。纯元数据更新保持原路径。
+- 仅修改小记状态时，先核对小记 ID 及原有 source、html、abstract 三个字段，再原样回传正文。
 - markdown body 更新不与 title/slug/public 元数据混在同一次调用；混合传参会显式报错，引导分两次调用，避免跨两条链路的部分更新。
 
 这个设计把用户常用的 Markdown 体验放在 YMD/YFM flow 上，同时保留 Lake/HTML 的兼容路径。

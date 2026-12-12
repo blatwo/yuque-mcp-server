@@ -1,3 +1,4 @@
+import { marked } from 'marked';
 import type {
   YuqueUser,
   YuqueRepo,
@@ -101,9 +102,10 @@ export function formatSheet(doc: YuqueDoc): { formatted: string; success: boolea
 
     for (const tab of tabs) {
       const rawTable = (tab as { table?: unknown } | null)?.table;
-      const rows = (Array.isArray(rawTable) ? rawTable : [])
-        .filter((row): row is unknown[] => Array.isArray(row))
-        .map((row) => [...row]);
+      if (!Array.isArray(rawTable) || !rawTable.every(Array.isArray)) {
+        return { formatted: raw, success: false };
+      }
+      const rows: unknown[][] = rawTable.slice();
 
       // Sheets often start with blank spacer rows; the header is the first row with content.
       while (rows.length > 0 && isBlankRow(rows[0])) rows.shift();
@@ -159,7 +161,36 @@ function escapeMarkdownCell(cell: unknown): string {
  * image URL from Markdown readers and from the model when it rewrites the document.
  */
 function htmlImagesToMarkdown(markdown: string): string {
+  if (!/<img\b/i.test(markdown)) return markdown;
+  // Locate code using Markdown tokens, without re-rendering or normalizing the source.
+  const source = markdown.replace(/\r\n?/g, '\n');
+  const protectedRanges: [number, number][] = [];
+  let offset = 0;
+  for (const block of marked.lexer(source)) {
+    const start = source.indexOf(block.raw, offset);
+    if (start < 0) return markdown;
+    offset = start + block.raw.length;
+    let cursor = start;
+    marked.walkTokens([block], (token) => {
+      if (token.type !== 'code' && token.type !== 'codespan') return;
+      const index = source.indexOf(token.raw, cursor);
+      if (index < 0 || index + token.raw.length > offset) {
+        protectedRanges.push([start, offset]);
+      } else {
+        cursor = index + token.raw.length;
+        protectedRanges.push([index, cursor]);
+      }
+    });
+  }
+  let range = 0;
+  // Match each image in the lexer's LF view but edit the original line endings.
+  let imageOffset = 0;
   return markdown.replace(/<img\b[^>]*>/gi, (tag) => {
+    const normalized = tag.replace(/\r\n?/g, '\n');
+    const index = source.indexOf(normalized, imageOffset);
+    imageOffset = index + normalized.length;
+    while (range < protectedRanges.length && protectedRanges[range][1] <= index) range++;
+    if (range < protectedRanges.length && protectedRanges[range][0] <= index) return tag;
     const src = /(?:^|\s)src\s*=\s*(["'])(.*?)\1/i.exec(tag)?.[2];
     if (!src) return tag;
     const alt = (/(?:^|\s)alt\s*=\s*(["'])(.*?)\1/i.exec(tag)?.[2] ?? '').replace(/[[\]]/g, '');

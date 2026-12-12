@@ -120,7 +120,9 @@ describeRealApi('real Yuque API smoke through MCP tools/call', () => {
     const result = await callRealTool('yuque_search', { query: 'test', type: 'doc' });
     const hits = parseJson(result);
 
-    expect(Array.isArray(hits)).toBe(true);
+    expect(hits.total).toBeTypeOf('number');
+    expect(Array.isArray(hits.items)).toBe(true);
+    expect(hits.total).toBeGreaterThanOrEqual(hits.items.length);
   });
 
   itWithWriteNote('should update a scratch note and read it back', async () => {

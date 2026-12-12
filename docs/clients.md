@@ -101,7 +101,7 @@ The installer writes to (`mcpServers` key):
 
 ## OpenCode
 
-`opencode.json` in your project root — OpenCode uses its own schema:
+Run `npx yuque-mcp install --client=opencode` in the project root. Set `YUQUE_TOKEN` in the environment that starts OpenCode. The installer ignores `--token` for this client and writes an [environment reference](https://opencode.ai/docs/config/#environment-variables) to `opencode.json`. Re-run installation to replace an old inline token and rotate it if it was shared.
 
 ```json
 {
@@ -109,7 +109,7 @@ The installer writes to (`mcpServers` key):
     "yuque": {
       "type": "local",
       "command": ["npx", "-y", "yuque-mcp"],
-      "environment": { "YUQUE_TOKEN": "YOUR_TOKEN" },
+      "environment": { "YUQUE_TOKEN": "{env:YUQUE_TOKEN}" },
       "enabled": true
     }
   }

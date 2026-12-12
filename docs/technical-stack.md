@@ -22,6 +22,7 @@
 
 当前运行时配置由 `src/config.ts` 统一解析（CLI 和 HTTP 入口共用），然后传给 server 和 `YuqueClient`：
 
+- OpenCode 使用 `install --client=opencode`，项目配置只写入 `{env:YUQUE_TOKEN}`。交互安装先选客户端，OpenCode 跳过凭据输入。
 - Token 读取优先级：`YUQUE_TOKEN` -> `YUQUE_PERSONAL_TOKEN` -> `--token`。
 - Host / Base URL 读取优先级：`YUQUE_HOST` -> `--host` -> `YUQUE_BASE_URL` -> `--base-url`。
 - `YUQUE_HOST` / `--host` 传站点或空间地址（如 `https://your-space.yuque.com`），会自动补全 `/api/v2`；`YUQUE_BASE_URL` / `--base-url` 传完整 API base URL。
@@ -62,7 +63,7 @@ HTTP 入口（`src/index.ts`）额外支持：
 Real API smoke tests（`tests/real-api/smoke.test.ts`）默认跳过，通过以下环境变量显式开启：
 
 - `YUQUE_REAL_API=1`: 开启 real API smoke tests，未设置时整个 describe 跳过。
-- `YUQUE_PERSONAL_TOKEN` 或 `YUQUE_MCP_TEST_TOKEN`: 真实 API 认证 token，必须提供其一（前者优先）。
+- `YUQUE_TOKEN`、`YUQUE_PERSONAL_TOKEN` 或 `YUQUE_MCP_TEST_TOKEN` 按顺序提供真实 API 认证 token。
 - `YUQUE_BASE_URL`: 可选，指向私有部署实例的完整 API base URL。
 - `YUQUE_REAL_REPO_ID`: 可选，指定被测知识库；未设置时自动发现当前用户的第一个知识库。
 - `YUQUE_REAL_WRITE=1` 且 `YUQUE_REAL_WRITE_NOTE_ID=<note id>`: 可选，开启写路径测试；会更新指定小记并在测试结束时恢复原内容，请使用专门的 scratch 小记。
@@ -82,5 +83,9 @@ YUQUE_REAL_API=1 YUQUE_PERSONAL_TOKEN=<token> npx vitest run tests/real-api/smok
 - Real API smoke（`.github/workflows/real-api-smoke.yml`）只跑读路径，使用 repo secret `YUQUE_MCP_TEST_TOKEN`（专用测试账号）和可选 repo variable `YUQUE_REAL_REPO_ID`。触发方式：手动 workflow_dispatch、每周定时、或给 PR 打 `real-api` label（label 权限即授权门槛）。写路径测试永不在 CI 开启。
 
 ## Release Shape
+
+本 fork 通过 GitHub Releases 分发 `npm pack` 生成的安装包。下载并核对 SHA-256 后，执行 `npm install -g ./yuque-mcp-1.1.1.tgz`，将 MCP 客户端的启动命令设为 `yuque-mcp`，参数留空。自动安装向导生成的 `npx -y yuque-mcp` 仍指向 npm 包。仅上游仓库的 Release 会运行 `publish.yml` 的 npm 发布任务。
+
+本分支保留上游 `yuque/yuque-mcp-server` 的包名 `yuque-mcp` 和 MCP 标识 `io.github.yuque/yuque-mcp`。在 fork 中验证本地改动时使用 `npm run build` 后的 `node dist/cli.js`。`npx -y yuque-mcp` 加载 npm 包，无法保证包含本地改动。独立发布前需确认包名、MCP 标识、仓库链接和发布权限。
 
 项目通过 npm package 发布，`package.json` 的 `files` 只包含 `dist`、README、LICENSE 和 CHANGELOG。`prepublishOnly` 会先执行 `npm run build`。

@@ -173,8 +173,8 @@ const CLIENT_CONFIGS: Record<ClientId, ClientConfig> = {
     getConfigPath() {
       return path.join(process.cwd(), 'opencode.json');
     },
-    buildEntry(token: string, host?: string) {
-      const env = buildMcpEnv(token, host);
+    buildEntry(_token: string, host?: string) {
+      const env = buildMcpEnv('{env:YUQUE_TOKEN}', host);
       return {
         type: 'local',
         command: ['npx', '-y', 'yuque-mcp'],
@@ -268,6 +268,11 @@ export function installToClient(options: InstallOptions): string {
   // Write the config file
   fs.writeFileSync(configPath, JSON.stringify(config, null, 2) + '\n', 'utf-8');
 
+  if (options.client === 'opencode') {
+    console.log(
+      'OpenCode reads YUQUE_TOKEN from its environment. Set it before starting OpenCode. Any supplied token was ignored.'
+    );
+  }
   return configPath;
 }
 
@@ -279,7 +284,8 @@ export function runInstall(args: string[]): void {
   const hostArg = args.find((a) => a.startsWith('--host='));
   const baseURLArg = args.find((a) => a.startsWith('--base-url='));
 
-  if (!tokenArg) {
+  const client = clientArg?.split('=').slice(1).join('=') as ClientId;
+  if (!tokenArg && client !== 'opencode') {
     console.error('Error: --token=YOUR_TOKEN is required.');
     console.error('Usage: npx yuque-mcp install --token=YOUR_TOKEN --client=CLIENT [--host=HOST]');
     console.error(`Supported clients: ${getSupportedClients().join(', ')}`);
@@ -293,11 +299,10 @@ export function runInstall(args: string[]): void {
     process.exit(1);
   }
 
-  const token = tokenArg.split('=').slice(1).join('=');
-  const client = clientArg.split('=').slice(1).join('=') as ClientId;
+  const token = tokenArg?.split('=').slice(1).join('=') ?? '';
   const host = hostArg?.split('=').slice(1).join('=') ?? baseURLArg?.split('=').slice(1).join('=');
 
-  if (!token) {
+  if (!token && client !== 'opencode') {
     console.error('Error: Token value cannot be empty.');
     process.exit(1);
   }
@@ -337,18 +342,9 @@ export async function runSetup(): Promise<void> {
   try {
     console.log('\n🚀 Yuque MCP Server — Quick Setup\n');
 
-    // Step 1: Ask for token
-    console.log('Step 1: Enter your Yuque API token');
-    console.log('   (Get one at https://www.yuque.com/settings/tokens)\n');
-    const token = await askQuestion(rl, '   Token: ');
-    if (!token) {
-      console.error('\n❌ Token cannot be empty.\n');
-      process.exit(1);
-    }
-
-    // Step 2: Select client
+    // Step 1: Select client
     const clients = getSupportedClients();
-    console.log('\nStep 2: Select your MCP client\n');
+    console.log('\nStep 1: Select your MCP client\n');
     clients.forEach((id, i) => {
       const config = CLIENT_CONFIGS[id];
       console.log(`   ${i + 1}) ${config.name} (${id})`);
@@ -363,13 +359,22 @@ export async function runSetup(): Promise<void> {
     }
 
     const client = clients[idx];
+    let token = '';
+    if (client !== 'opencode') {
+      console.log('Enter your Yuque API token (https://www.yuque.com/settings/tokens)');
+      token = await askQuestion(rl, '   Token: ');
+      if (!token) {
+        console.error('\n❌ Token cannot be empty.\n');
+        process.exit(1);
+      }
+    }
 
-    // Step 3: Ask for host (optional, for team tokens or private deployments)
-    console.log('\nStep 3: Enter your Yuque host (optional)');
+    // Ask for host (optional, for team tokens or private deployments)
+    console.log('\nEnter your Yuque host (optional)');
     console.log('   (Leave empty for https://www.yuque.com)\n');
     const host = (await askQuestion(rl, '   Host: ')) || undefined;
 
-    // Step 4: Install
+    // Install
     console.log('');
     const configPath = installToClient({ token, client, host });
     const clientName = CLIENT_CONFIGS[client].name;

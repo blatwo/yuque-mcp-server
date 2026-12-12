@@ -1,3 +1,14 @@
+# [1.1.1](https://github.com/blatwo/yuque-mcp-server/releases/tag/v1.1.1) (2026-12-12)
+
+### Bug Fixes
+
+* Verify the repository, document identity and type before writing Markdown, Lake or HTML bodies.
+* Refuse archive and restore operations when the original note content is incomplete.
+* Preserve image examples inside Markdown code and return raw sheet data on malformed tabs.
+* Use an environment reference for OpenCode. Set `YUQUE_TOKEN` before launching the client.
+
+This fork distributes the npm tarball through GitHub Releases. The public npm package is maintained upstream.
+
 # [1.1.0](https://github.com/yuque/yuque-mcp-server/compare/v1.0.0...v1.1.0) (2026-11-20)
 
 

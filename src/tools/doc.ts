@@ -50,6 +50,33 @@ async function resolveDoc(
   return { id: doc.id, doc };
 }
 
+async function verifyBodyTarget(
+  client: YuqueClient,
+  repoId: string | number,
+  docId: string | number
+) {
+  const doc = await client.getDoc(repoId, docId);
+  assertBodyWritable(doc);
+  const matchesDoc =
+    String(doc.id) === String(docId) || (typeof docId === 'string' && doc.slug === docId);
+  const matchesRepo =
+    String(doc.book_id) === String(repoId) ||
+    (typeof repoId === 'string' && doc.book?.namespace === repoId);
+  if (
+    !Number.isSafeInteger(doc.id) ||
+    doc.id <= 0 ||
+    !Number.isSafeInteger(doc.book_id) ||
+    doc.book_id <= 0 ||
+    !matchesDoc ||
+    !matchesRepo ||
+    (doc.book?.id !== undefined && doc.book.id !== doc.book_id) ||
+    (!doc.type && !doc.format)
+  ) {
+    throw new Error('Cannot verify document target. Check repository and document identifiers.');
+  }
+  return doc.id;
+}
+
 function toTextResult(payload: unknown) {
   return {
     content: [
@@ -231,14 +258,14 @@ export const docTools = {
 
   yuque_update_doc: {
     description:
-      'Update an existing document. Exactly one Yuque write API is used per call: a markdown body (format omitted or markdown) goes through the YMD markdown API and cannot be combined with title/slug/public changes — update metadata in a separate call. Metadata-only updates and lake/html bodies go through the legacy document API. Sheet/Table/Board/Thread documents only accept metadata updates (title, slug, public); their body cannot be written through the Open API.',
+      'Update an existing document. Body writes first verify the document and repository through a read. Exactly one Yuque write API is used per call: a markdown body (format omitted or markdown) goes through the YMD markdown API and cannot be combined with title/slug/public changes — update metadata in a separate call. Metadata-only updates and lake/html bodies go through the legacy document API. Sheet/Table/Board/Thread documents only accept metadata updates (title, slug, public); their body cannot be written through the Open API.',
     inputSchema: z.object({
       repo_id: z
         .union([z.string(), z.number().int().positive()])
         .describe('Repo ID or namespace (e.g., "mygroup/mybook")'),
       doc_id: z
         .union([z.string(), z.number().int().positive()])
-        .describe('Document ID or slug. A numeric ID saves one lookup call on the markdown path.'),
+        .describe('Document ID or slug. Body updates verify both identifiers before writing.'),
       title: z.string().optional().describe('New document title'),
       slug: z.string().optional().describe('New document slug'),
       body: z.string().optional().describe('New document content'),
@@ -272,18 +299,19 @@ export const docTools = {
       };
       const hasMetadataUpdate = Object.values(metadata).some((value) => value !== undefined);
 
-      if (args.body !== undefined && shouldUseYmd(args.format)) {
-        if (hasMetadataUpdate) {
+      let targetId = args.doc_id;
+      if (args.body !== undefined) {
+        if (shouldUseYmd(args.format) && hasMetadataUpdate) {
           throw new Error(
             'A markdown body update goes through the YMD API and cannot change title/slug/public in the same call. ' +
               'Call yuque_update_doc twice: once with only metadata fields, once with only body.'
           );
         }
-        const { id: docId, doc: resolvedDoc } = await resolveDoc(client, args.repo_id, args.doc_id);
-        // A slug lookup already returned the document, so guard sheet/table bodies for free.
-        if (resolvedDoc) assertBodyWritable(resolvedDoc);
-        const writeResult = await client.updateYmdDoc(docId, args.body);
-        return toTextResult(formatYmdDocWriteResult(writeResult));
+        targetId = await verifyBodyTarget(client, args.repo_id, args.doc_id);
+        if (shouldUseYmd(args.format)) {
+          const writeResult = await client.updateYmdDoc(targetId, args.body);
+          return toTextResult(formatYmdDocWriteResult(writeResult));
+        }
       }
 
       const data = {
@@ -291,7 +319,7 @@ export const docTools = {
         body: args.body,
         format: args.format,
       };
-      const doc = await client.updateDoc(args.repo_id, args.doc_id, data);
+      const doc = await client.updateDoc(args.repo_id, targetId, data);
       return {
         content: [
           {

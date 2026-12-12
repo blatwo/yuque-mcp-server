@@ -30,6 +30,8 @@ Once connected, ask your assistant things like:
 npx yuque-mcp install --token=YOUR_TOKEN --client=cursor
 ```
 
+For OpenCode, run `npx yuque-mcp install --client=opencode` and set `YUQUE_TOKEN` in the environment that launches OpenCode. The project file stores only an environment reference.
+
 Supported clients: `claude-desktop` · `vscode` · `cursor` · `windsurf` · `cline` · `trae` · `qoder` · `opencode`. Prefer an interactive flow? Run `npx yuque-mcp setup`.
 
 <details>

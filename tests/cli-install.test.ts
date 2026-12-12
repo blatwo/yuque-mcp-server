@@ -439,7 +439,7 @@ describe('installToClient', () => {
       type: 'local',
       command: ['npx', '-y', 'yuque-mcp'],
       environment: {
-        YUQUE_TOKEN: 'opencode-tok',
+        YUQUE_TOKEN: '{env:YUQUE_TOKEN}',
       },
       enabled: true,
     });
@@ -459,7 +459,7 @@ describe('installToClient', () => {
 
     const content = JSON.parse(fs.readFileSync(configPath, 'utf-8'));
     expect(content.mcp.yuque.environment).toEqual({
-      YUQUE_TOKEN: 'opencode-host-token',
+      YUQUE_TOKEN: '{env:YUQUE_TOKEN}',
       YUQUE_HOST: 'https://yuque.internal',
     });
   });
@@ -501,7 +501,7 @@ describe('installToClient', () => {
       type: 'local',
       command: ['npx', '-y', 'yuque-mcp'],
       environment: {
-        YUQUE_TOKEN: 'oc-merge-tok',
+        YUQUE_TOKEN: '{env:YUQUE_TOKEN}',
       },
       enabled: true,
     });
@@ -573,6 +573,15 @@ describe('runInstall', () => {
       YUQUE_TOKEN: 'token=with=equals',
       YUQUE_HOST: 'https://yuque.internal/api/v2',
     });
+  });
+
+  it('configures OpenCode without requiring a token argument', () => {
+    const configPath = path.join(tmpDir, 'oc.json');
+    mockConfigPath('opencode', configPath);
+    runInstall(['--client=opencode']);
+    expect(JSON.parse(fs.readFileSync(configPath, 'utf8')).mcp.yuque.environment.YUQUE_TOKEN).toBe(
+      '{env:YUQUE_TOKEN}'
+    );
   });
 
   it('should exit when token argument is missing', () => {

@@ -62,7 +62,7 @@ export const noteTools = {
       status: z
         .union([z.literal(0), z.literal(9)])
         .optional()
-        .describe('Filter by status: 0 (normal), 9 (deleted)'),
+        .describe('Filter by status: 0 (normal), 9 (archived)'),
       page: z.number().int().positive().optional().describe('Page number (default: 1)'),
       limit: z
         .number()
@@ -170,23 +170,30 @@ export const noteTools = {
       }
       // PUT /notes/:id always needs the full content, so an archive-only update reuses the
       // note's current source/html/abstract instead of asking the caller to resend the body.
-      const current = args.body === undefined ? await client.getNote(args.note_id) : undefined;
-      const content =
-        args.body === undefined
-          ? {
-              source: current?.content?.source ?? '',
-              html: current?.content?.html ?? '',
-              abstract: current?.content?.abstract ?? '',
-            }
-          : { source: args.body, ...renderNoteBody(args.body) };
+      let content;
+      if (args.body === undefined) {
+        const current = await client.getNote(args.note_id);
+        const { source, html, abstract } = current.content ?? {};
+        if (
+          current.id !== args.note_id ||
+          typeof source !== 'string' ||
+          typeof html !== 'string' ||
+          typeof abstract !== 'string'
+        ) {
+          throw new Error(
+            'Cannot change status: note content is incomplete or the note ID does not match.'
+          );
+        }
+        content = { source, html, abstract };
+      } else {
+        content = { source: args.body, ...renderNoteBody(args.body) };
+      }
       // The API only honours the numeric status (0 = inbox, 9 = archived); the string
       // values 'unarchived' / 'archived' pass validation but are then silently ignored.
       const status: 0 | 9 | undefined =
         args.status === undefined ? undefined : args.status === 'archived' ? 9 : 0;
       const note = await client.updateNote(args.note_id, {
-        source: content.source,
-        html: content.html,
-        abstract: content.abstract,
+        ...content,
         ...(status !== undefined && { status }),
       });
       return {
